@@ -170,7 +170,16 @@ def call_text_to_speech_api(
 
 
 def write_output(audio_bytes: bytes) -> None:
-    output_directory = pathlib.Path(os.environ["STAVROBOT_TEMP_DIR"])
+    # STAVROBOT_TEMP_DIR is the deprecated alias that older plugin-runners set.
+    output_directory_name = os.environ.get("STAVROBOT_OUTPUT_DIR") or os.environ.get(
+        "STAVROBOT_TEMP_DIR"
+    )
+    if not output_directory_name:
+        raise RuntimeError(
+            "STAVROBOT_OUTPUT_DIR is not set; cannot write the output file."
+        )
+
+    output_directory = pathlib.Path(output_directory_name)
     output_directory.mkdir(parents=True, exist_ok=True)
     (output_directory / OUTPUT_FILENAME).write_bytes(audio_bytes)
 

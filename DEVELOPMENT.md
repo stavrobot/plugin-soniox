@@ -10,5 +10,5 @@ To try a tool by hand, create `config.json` at the repository root (it is gitign
 
 ```sh
 cd text_to_speech
-echo '{"text": "Hello"}' | STAVROBOT_TEMP_DIR=/tmp/soniox-test ./run.py
+echo '{"text": "Hello"}' | STAVROBOT_OUTPUT_DIR=/tmp/soniox-test ./run.py
 ```

@@ -51,8 +51,56 @@ def plugin(
     config_path = tmp_path / "config.json"
     write_config(config_path)
     monkeypatch.setattr(module, "CONFIG_PATH", config_path)
-    monkeypatch.setenv("STAVROBOT_TEMP_DIR", str(tmp_path / "output"))
+    monkeypatch.setenv("STAVROBOT_OUTPUT_DIR", str(tmp_path / "output"))
     return module, config_path
+
+
+@pytest.mark.parametrize(
+    ("environment", "expected_directory"),
+    [
+        (
+            {"STAVROBOT_OUTPUT_DIR": "output", "STAVROBOT_TEMP_DIR": "deprecated"},
+            "output",
+        ),
+        ({"STAVROBOT_TEMP_DIR": "deprecated"}, "deprecated"),
+        ({"STAVROBOT_OUTPUT_DIR": "output"}, "output"),
+    ],
+    ids=["output-dir-wins", "deprecated-alias", "output-dir-only"],
+)
+@responses.activate
+def test_output_directory_comes_from_output_dir_then_deprecated_alias(
+    plugin: tuple[ModuleType, pathlib.Path],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    environment: dict[str, str],
+    expected_directory: str,
+) -> None:
+    module, _ = plugin
+    monkeypatch.delenv("STAVROBOT_OUTPUT_DIR", raising=False)
+    monkeypatch.delenv("STAVROBOT_TEMP_DIR", raising=False)
+    for name, value in environment.items():
+        monkeypatch.setenv(name, str(tmp_path / value))
+    set_stdin(monkeypatch, {"text": "Hello"})
+    responses.post("https://tts-rt.soniox.com/tts", body=b"audio-bytes")
+
+    module.main()
+
+    assert (tmp_path / expected_directory / "output.mp3").read_bytes() == b"audio-bytes"
+
+
+@responses.activate
+def test_missing_output_directory_raises(
+    plugin: tuple[ModuleType, pathlib.Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module, _ = plugin
+    monkeypatch.delenv("STAVROBOT_OUTPUT_DIR", raising=False)
+    monkeypatch.delenv("STAVROBOT_TEMP_DIR", raising=False)
+    set_stdin(monkeypatch, {"text": "Hello"})
+    responses.post("https://tts-rt.soniox.com/tts", body=b"audio-bytes")
+
+    with pytest.raises(RuntimeError, match="STAVROBOT_OUTPUT_DIR"):
+        module.main()
 
 
 @pytest.mark.parametrize(
